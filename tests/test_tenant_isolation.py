@@ -41,6 +41,8 @@ def tenants():
         )
         yield ids
         both = (ids["clinic_a"], ids["clinic_b"])
+        admin.execute("DELETE FROM clinic_settings WHERE clinic_id IN (%s, %s)", both)
+        admin.execute("DELETE FROM assistant_actions WHERE clinic_id IN (%s, %s)", both)
         admin.execute("DELETE FROM appointments WHERE clinic_id IN (%s, %s)", both)
         admin.execute("DELETE FROM patients WHERE clinic_id IN (%s, %s)", both)
         admin.execute("DELETE FROM clinics WHERE id IN (%s, %s)", both)
@@ -89,6 +91,45 @@ def test_cannot_book_a_patient_of_another_clinic(tenants):
                 "VALUES (%s, %s, now())",
                 (tenants["clinic_a"], tenants["patient_b"]),
             )
+
+
+def test_clinic_settings_are_isolated(tenants):
+    with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
+        admin.execute(
+            "INSERT INTO clinic_settings (clinic_id, timezone) VALUES (%s, 'Asia/Kolkata')",
+            (tenants["clinic_b"],),
+        )
+    with as_clinic(tenants["clinic_a"]) as conn:
+        assert conn.execute("SELECT count(*) FROM clinic_settings").fetchone()[0] == 0
+        cur = conn.execute("UPDATE clinic_settings SET timezone = 'UTC'")
+        assert cur.rowcount == 0
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute(
+                "INSERT INTO clinic_settings (clinic_id) VALUES (%s)", (tenants["clinic_b"],)
+            )
+    with as_clinic(None) as conn:
+        assert conn.execute("SELECT count(*) FROM clinic_settings").fetchone()[0] == 0
+
+
+def test_assistant_proposals_are_isolated(tenants):
+    with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
+        proposal = admin.execute(
+            "INSERT INTO assistant_actions (clinic_id, kind, payload, summary) "
+            "VALUES (%s, 'cancel', '{}', 'Cancel a visit') RETURNING id",
+            (tenants["clinic_b"],),
+        ).fetchone()[0]
+    with as_clinic(tenants["clinic_a"]) as conn:
+        assert conn.execute("SELECT count(*) FROM assistant_actions").fetchone()[0] == 0
+        cur = conn.execute(
+            "UPDATE assistant_actions SET status = 'done' WHERE id = %s", (proposal,))
+        assert cur.rowcount == 0
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute(
+                "INSERT INTO assistant_actions (clinic_id, kind, payload, summary) "
+                "VALUES (%s, 'cancel', '{}', 'x')", (tenants["clinic_b"],),
+            )
+    with as_clinic(None) as conn:
+        assert conn.execute("SELECT count(*) FROM assistant_actions").fetchone()[0] == 0
 
 
 def test_app_role_cannot_bypass_row_level_security():

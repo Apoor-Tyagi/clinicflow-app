@@ -1,21 +1,11 @@
-import os
 import uuid
 from datetime import datetime, timedelta, timezone
 
 import psycopg
-import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-
-ADMIN_URL = os.getenv("TENANT_TEST_ADMIN_URL")
-APP_URL = os.getenv("TENANT_TEST_APP_URL")
-ADMIN_TOKEN = "test-admin-token"
-
-needs_db = pytest.mark.skipif(
-    not (ADMIN_URL and APP_URL),
-    reason="set TENANT_TEST_ADMIN_URL and TENANT_TEST_APP_URL to run these tests",
-)
+from tests.conftest import ADMIN_URL, in_days, needs_db
 
 
 def test_metrics_label_uses_the_route_template_not_the_id():
@@ -36,41 +26,6 @@ def test_admin_api_is_disabled_without_a_token(monkeypatch):
 def test_clinic_endpoints_require_an_api_key():
     client = TestClient(app)
     assert client.get("/api/v1/patients").status_code == 401
-
-
-@pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setenv("DATABASE_URL", APP_URL)
-    monkeypatch.setenv("ADMIN_TOKEN", ADMIN_TOKEN)
-    return TestClient(app)
-
-
-@pytest.fixture
-def make_clinic(client):
-    created = []
-
-    def make(name):
-        response = client.post(
-            "/api/v1/admin/clinics", json={"name": name}, headers={"X-Admin-Token": ADMIN_TOKEN}
-        )
-        assert response.status_code == 201
-        body = response.json()
-        created.append(body["id"])
-        return body["id"], {"X-API-Key": body["api_key"]}
-
-    yield make
-
-    if created:
-        with psycopg.connect(ADMIN_URL, autocommit=True) as admin:
-            for table, column in (
-                ("reminders", "clinic_id"), ("appointments", "clinic_id"),
-                ("patients", "clinic_id"), ("clinic_api_keys", "clinic_id"), ("clinics", "id"),
-            ):
-                admin.execute(f"DELETE FROM {table} WHERE {column} = ANY(%s::uuid[])", (created,))
-
-
-def in_days(days):
-    return (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
 
 
 def reminder_row(appointment_id):

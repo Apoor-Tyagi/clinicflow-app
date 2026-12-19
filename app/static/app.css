@@ -343,3 +343,51 @@ dialog h2 { margin: 0 0 1.25rem; font-size: 1.3rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ---------- assistant ---------- */
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.proposals { list-style: none; margin: 0 0 1.5rem; padding: 0; display: grid; gap: 0.6rem; }
+.proposal {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--cobalt);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+}
+.proposal strong { display: block; overflow-wrap: anywhere; }
+.proposal-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.5rem; }
+.proposal-status { color: var(--muted); font-size: 0.875rem; }
+.proposal[data-status="done"] { border-left-color: var(--ok); }
+.proposal[data-status="done"] .proposal-status { color: var(--ok); font-weight: 650; }
+.proposal[data-status="dismissed"] { border-left-color: var(--off); }
+.proposal[data-status="dismissed"] strong { color: var(--off); text-decoration: line-through; }
+
+.chat { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.msg span {
+  display: inline-block;
+  max-width: 46rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.msg.user { text-align: right; }
+.msg.user span { background: var(--cobalt); color: #fff; text-align: left; }
+.msg.assistant span { background: var(--surface); border: 1px solid var(--line); }
+
+.ask { display: flex; gap: 0.6rem; align-items: flex-end; }
+.ask textarea {
+  flex: 1;
+  resize: vertical;
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+.ask textarea:focus { border-color: var(--cobalt); outline: none; }

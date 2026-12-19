@@ -10,9 +10,11 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 from app.api import router as api_router
+from app.assistant.routes import router as assistant_router
 
 app = FastAPI(title="ClinicFlow API")
 app.include_router(api_router)
+app.include_router(assistant_router)
 
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

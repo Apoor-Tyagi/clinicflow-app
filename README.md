@@ -10,6 +10,7 @@ architecture, measured results and decision records live in the infra repository
 | Path | What it is |
 |---|---|
 | `app/` | FastAPI service: clinic API under `/api/v1`, front desk UI at `/`, `/health`, `/ready`, `/metrics` |
+| `app/assistant/` | Front desk assistant: model client, tools and endpoints ([ADR 0007](docs/adr/0007-front-desk-assistant.md)) |
 | `dispatcher/` | Turns queued reminders into EventBridge schedules (runs on the node) |
 | `db/migrations/` | PostgreSQL schema with row-level security per clinic |
 | `worker/` | Reminder worker: reads SQS, sends through SES, records to DynamoDB |
@@ -81,6 +82,31 @@ can create EventBridge schedules, and it connects as its own database role,
 `clinicflow_dispatcher`, which can read reminders across clinics but cannot read
 patient names or change anything else. A schedule carries the recipient address
 for the worker, so schedules are as sensitive as the queue.
+
+## Front desk assistant
+
+Staff can type requests such as "book Ravi Sharma next Tuesday afternoon" in the
+Assistant tab. The model reads through tools that run under the clinic's own
+row-level security, and it can only *propose* changes: each one appears as a card,
+and nothing happens until someone presses Confirm. The design and its evidence are in
+[ADR 0007](docs/adr/0007-front-desk-assistant.md).
+
+It is off unless `AI_ENABLED=true`. To try it locally with Amazon Bedrock, set
+`AI_MODEL_ID` in `.env` to an inference profile your account has model access to, then:
+
+```bash
+eval "$(aws configure export-credentials --format env)"
+docker compose -f docker-compose.yml -f docker-compose.ai.yml up --build
+```
+
+Set the clinic's time zone and hours first, or slots are worked out in UTC, 09:00-17:00:
+
+```bash
+curl -X PUT localhost:8000/api/v1/settings -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"timezone": "Asia/Kolkata", "opens_at": "09:00", "closes_at": "17:00", "slot_minutes": 15, "open_days": [1,2,3,4,5,6]}'
+```
+
+The tests never call AWS: they drive the assistant with a scripted fake model.
 
 ## Pipeline
 
