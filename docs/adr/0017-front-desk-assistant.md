@@ -1,6 +1,6 @@
-# ADR 0007: Front desk assistant
+# ADR 0017: Front desk assistant
 
-Status: Accepted (application side). Running it on AWS needs pod credentials, still open.
+Status: Accepted. Numbered 0017 because ADR numbers are shared across the three repositories.
 Date: 2026-12-19
 
 ## Context
@@ -40,7 +40,9 @@ and whether staff confirmed or dismissed it.
 
 **Bounded turns.** At most `AI_MAX_ROUNDS` (6) model calls per message, `AI_MAX_TOKENS`
 (1,024) output tokens per call, temperature 0. No database transaction stays open
-while the model runs.
+while the model runs. Extended thinking is turned off (`AI_THINKING=disabled`): Claude
+Sonnet 5 on Bedrock thinks by default, which does not allow temperature 0 and adds
+latency that front desk lookups do not need.
 
 **The model is reached through Amazon Bedrock (Converse API).** Data stays in the
 AWS account and under its IAM and logging controls. The client sits behind a small
@@ -73,10 +75,9 @@ by default; the endpoint answers 503 until it is on.
 
 ## Consequences
 
-- Pods have no AWS credentials (IMDSv2, hop limit 1, by design). To run the assistant
-  on the cluster, the API pod needs its own role through web identity (a k3s service
-  account issuer, an IAM OIDC provider, and a role allowed only `bedrock:InvokeModel`
-  on one inference profile). That work belongs in the infra and gitops repositories.
+- Pods have no AWS credentials (IMDSv2, hop limit 1, by design). On the cluster the API
+  pod gets its own role through web identity, allowed only `bedrock:InvokeModel` on one
+  inference profile ([infra ADR 0018](https://github.com/Apoor-Tyagi/clinicflow-infra/blob/main/docs/adr/0018-pod-identity-and-bedrock-access.md)).
 - A booking is not checked against other bookings: the front desk can double-book on
   purpose. The proposal card says when a time overlaps a booking or is outside hours.
 - The model can still give a wrong answer in words (say, misread a date). The
