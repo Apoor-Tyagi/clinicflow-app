@@ -1,7 +1,7 @@
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.16.0
-boto3==1.45.5
+boto3==1.45.1
 botocore==1.45.5
 click==8.5.1
 fastapi==0.164.0
@@ -22,6 +22,7 @@ s3transfer==0.19.4
 starlette==1.10.0
 typing-extensions==4.16.0
 typing-inspection==0.4.5
+tzdata==2026.6
 urllib3==2.8.1
 uvicorn[standard]==0.54.0
 uvloop==0.23.0
