@@ -1,0 +1,15 @@
+# Turns the front desk assistant on for a local run. Use it on top of the main file:
+#
+#   eval "$(aws configure export-credentials --format env)"   # short-lived keys in this shell
+#   docker compose -f docker-compose.yml -f docker-compose.ai.yml up --build
+#
+# Credentials are passed through from your shell and never written to a file here.
+services:
+  api:
+    environment:
+      AI_ENABLED: "true"
+      AI_MODEL_ID: ${AI_MODEL_ID:?set AI_MODEL_ID in .env, a Bedrock inference profile id}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_SESSION_TOKEN:

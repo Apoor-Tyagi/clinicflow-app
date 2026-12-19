@@ -2,3 +2,5 @@ fastapi
 uvicorn[standard]
 psycopg[binary]
 prometheus-client
+# The assistant calls Amazon Bedrock. Imported only when AI_ENABLED=true.
+boto3

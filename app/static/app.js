@@ -5,7 +5,8 @@
   const root = document.getElementById("root");
   const toastEl = document.getElementById("toast");
 
-  const state = { key: null, view: "schedule", tab: "upcoming", patients: null };
+  // chat lives in memory only, never in browser storage: it can hold patient details.
+  const state = { key: null, view: "schedule", tab: "upcoming", patients: null, chat: [], cards: [] };
 
   try { state.key = sessionStorage.getItem(KEY_STORE); } catch (_) { /* storage blocked */ }
 
@@ -59,6 +60,8 @@
   function signOut() {
     state.key = null;
     state.patients = null;
+    state.chat = [];
+    state.cards = [];
     try { sessionStorage.removeItem(KEY_STORE); } catch (_) { /* ignore */ }
     render();
   }
@@ -170,7 +173,7 @@
       el("div", { class: "shell" },
         el("aside", { class: "rail" },
           el("div", { class: "brand" }, mark(), "ClinicFlow"),
-          el("nav", { class: "nav", "aria-label": "Main" }, nav("schedule", "Schedule"), nav("patients", "Patients")),
+          el("nav", { class: "nav", "aria-label": "Main" }, nav("schedule", "Schedule"), nav("patients", "Patients"), nav("assistant", "Assistant")),
           el("div", { class: "rail-foot" },
             el("small", { text: "Signed in with an API key" }),
             el("button", { class: "btn ghost-light small", type: "button", text: "Sign out", onclick: signOut }),
@@ -436,11 +439,119 @@
     }
   }
 
+  // ---------- assistant ----------
+
+  const MAX_HISTORY = 19; // the API takes up to 20 messages, alternating, user first and last
+
+  function historyFor(text) {
+    let history = [...state.chat, { role: "user", text }];
+    if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
+    if (history[0].role !== "user") history = history.slice(1);
+    return history;
+  }
+
+  function proposalCard(card, refresh) {
+    const status = el("span", { class: "proposal-status", text: "" });
+    const confirm = el("button", { class: "btn primary small", type: "button", text: "Confirm" });
+    const dismiss = el("button", { class: "btn small", type: "button", text: "Dismiss" });
+    const decide = async (verb) => {
+      confirm.disabled = true;
+      dismiss.disabled = true;
+      try {
+        const result = await api(`/assistant/proposals/${card.id}/${verb}`, { method: "POST" });
+        card.status = result.proposal.status;
+        state.patients = null; // a confirmed change may have added a patient
+        toast(verb === "confirm" ? "Done." : "Dismissed.");
+      } catch (err) {
+        card.error = err.message;
+      }
+      refresh();
+    };
+    confirm.addEventListener("click", () => decide("confirm"));
+    dismiss.addEventListener("click", () => decide("dismiss"));
+
+    const label = { pending: "Waiting for you", done: "Confirmed", dismissed: "Dismissed" }[card.status] || card.status;
+    status.textContent = card.error || label;
+    return el("li", { class: "proposal", "data-status": card.status },
+      el("strong", { text: card.summary }),
+      el("div", { class: "proposal-foot" },
+        status,
+        card.status === "pending" ? el("span", { class: "actions" }, dismiss, confirm) : null),
+    );
+  }
+
+  function renderAssistant() {
+    const content = el("div", {});
+    renderShell(content);
+
+    const log = el("ol", { class: "chat", "aria-live": "polite" });
+    const cards = el("ul", { class: "proposals" });
+    const input = el("textarea", {
+      id: "ask", rows: "2", maxlength: "2000", required: true,
+      placeholder: "For example: book Ravi Sharma next Tuesday afternoon",
+    });
+    const send = el("button", { class: "btn primary", type: "submit", text: "Send" });
+    const error = el("p", { class: "error", role: "alert", hidden: true });
+
+    const draw = () => {
+      log.replaceChildren(...state.chat.map((m) =>
+        el("li", { class: "msg " + m.role }, el("span", { text: m.text }))));
+      cards.replaceChildren(...state.cards.map((c) => proposalCard(c, draw)));
+      cards.hidden = !state.cards.length;
+    };
+
+    const form = el("form", {
+      class: "ask",
+      onsubmit: async (event) => {
+        event.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        send.disabled = true;
+        error.hidden = true;
+        const history = historyFor(text);
+        state.chat.push({ role: "user", text });
+        input.value = "";
+        draw();
+        try {
+          const result = await api("/assistant/messages", { method: "POST", body: { messages: history } });
+          const reply = result.reply || "I've prepared the changes below for you to check.";
+          state.chat.push({ role: "assistant", text: reply });
+          state.cards = [...result.proposals, ...state.cards.filter((c) => c.status === "pending")];
+        } catch (err) {
+          state.chat.pop(); // keep the history alternating
+          input.value = text;
+          error.textContent = err.message;
+          error.hidden = false;
+        }
+        send.disabled = false;
+        draw();
+        input.focus();
+      },
+    },
+      el("label", { for: "ask", class: "visually-hidden", text: "Ask the assistant" }),
+      input, send,
+    );
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
+    });
+
+    content.append(
+      el("div", { class: "page-head" },
+        el("div", {},
+          el("h1", { text: "Assistant" }),
+          el("p", { text: "Ask about patients, the schedule and free slots. It only prepares changes; nothing happens until you press Confirm." }))),
+      cards, log, error, form,
+    );
+    draw();
+    input.focus();
+  }
+
   // ---------- start ----------
 
   function render() {
     if (!state.key) return renderGate();
     if (state.view === "patients") return renderPatients();
+    if (state.view === "assistant") return renderAssistant();
     return renderSchedule();
   }
 
