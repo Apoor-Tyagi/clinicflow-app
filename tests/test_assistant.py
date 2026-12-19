@@ -385,3 +385,36 @@ def test_assistant_metrics_are_recorded(client, make_clinic, use_model):
     assert 'ai_requests_total{outcome="ok"}' in metrics
     assert 'ai_tool_calls_total{outcome="ok",tool="search_patients"}' in metrics
     assert 'ai_tokens_total{direction="input"}' in metrics
+
+
+def test_bedrock_request_turns_thinking_off_and_matches_the_api():
+    """Checks the real request against botocore's model of the Bedrock API, offline."""
+    pytest.importorskip("boto3")
+    from botocore.stub import ANY, Stubber
+
+    from app.assistant.llm import BedrockClient
+    from app.assistant.tools import tool_specs
+
+    client = BedrockClient("us.anthropic.claude-sonnet-5", "us-east-1")
+    answer = {"output": {"message": {"role": "assistant", "content": [{"text": "hi"}]}},
+              "stopReason": "end_turn", "usage": {"inputTokens": 1, "outputTokens": 1, "totalTokens": 2},
+              "metrics": {"latencyMs": 1}}
+    with Stubber(client.client) as stub:
+        stub.add_response("converse", answer, {
+            "modelId": "us.anthropic.claude-sonnet-5", "system": ANY, "messages": ANY,
+            "toolConfig": ANY, "inferenceConfig": {"maxTokens": 1024, "temperature": 0},
+            "additionalModelRequestFields": {"thinking": {"type": "disabled"}}})
+        messages = [
+            {"role": "user", "content": [{"text": "hi"}]},
+            {"role": "assistant", "content": [{"toolUse": {"toolUseId": "a", "name": "search_patients",
+                                                            "input": {"query": "x"}}}]},
+            {"role": "user", "content": [{"toolResult": {"toolUseId": "a", "status": "error",
+                                                          "content": [{"json": {"error": "x"}}]}}]},
+        ]
+        assert client.converse("system", messages, tool_specs())["stopReason"] == "end_turn"
+
+
+def test_thinking_field_can_be_left_out():
+    pytest.importorskip("boto3")
+    from app.assistant.llm import BedrockClient
+    assert BedrockClient("m", "us-east-1", thinking="").extra == {}

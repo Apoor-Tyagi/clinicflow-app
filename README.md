@@ -10,7 +10,7 @@ architecture, measured results and decision records live in the infra repository
 | Path | What it is |
 |---|---|
 | `app/` | FastAPI service: clinic API under `/api/v1`, front desk UI at `/`, `/health`, `/ready`, `/metrics` |
-| `app/assistant/` | Front desk assistant: model client, tools and endpoints ([ADR 0007](docs/adr/0007-front-desk-assistant.md)) |
+| `app/assistant/` | Front desk assistant: model client, tools and endpoints ([ADR 0017](docs/adr/0017-front-desk-assistant.md)) |
 | `dispatcher/` | Turns queued reminders into EventBridge schedules (runs on the node) |
 | `db/migrations/` | PostgreSQL schema with row-level security per clinic |
 | `worker/` | Reminder worker: reads SQS, sends through SES, records to DynamoDB |
@@ -89,7 +89,7 @@ Staff can type requests such as "book Ravi Sharma next Tuesday afternoon" in the
 Assistant tab. The model reads through tools that run under the clinic's own
 row-level security, and it can only *propose* changes: each one appears as a card,
 and nothing happens until someone presses Confirm. The design and its evidence are in
-[ADR 0007](docs/adr/0007-front-desk-assistant.md).
+[ADR 0017](docs/adr/0017-front-desk-assistant.md).
 
 It is off unless `AI_ENABLED=true`. To try it locally with Amazon Bedrock, set
 `AI_MODEL_ID` in `.env` to an inference profile your account has model access to, then:
