@@ -4,7 +4,7 @@ anyio==4.16.0
 boto3==1.45.5
 botocore==1.45.5
 click==8.5.1
-fastapi==0.164.0
+fastapi==0.168.1
 h11==0.16.0
 httptools==0.9.0
 idna==3.20
@@ -22,6 +22,7 @@ s3transfer==0.19.4
 starlette==1.10.0
 typing-extensions==4.16.0
 typing-inspection==0.4.5
+tzdata==2026.6
 urllib3==2.8.1
 uvicorn[standard]==0.54.0
 uvloop==0.23.0
